@@ -2,125 +2,333 @@
 <html lang="es">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HyRadio</title>
-    <script>
-        (() => {
-            const savedTheme = localStorage.getItem("theme") || "rose-gold";
-            document.documentElement.setAttribute("data-theme", savedTheme);
-        })();
-    </script>
-    <link rel="stylesheet" href="style.css">
-    <link rel="icon"
-        href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📻</text></svg>">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HyRadio</title>
+  <script>
+    (() => {
+      const legacyMap = {
+        "retro-white": "phosphor-p4",
+        "miami-nights": "miami-night",
+        "retro-green": "crt-phosphor",
+        "retro-amber": "amber-vfd",
+        "ocean-breeze": "tokyo-midnight",
+        "latte": "arctic-frost",
+        "gruvbox-light": "eink-paper",
+        "solarized-light": "eink-paper",
+        "gruvbox-dark": "cassette-warm"
+      };
+      const validThemes = new Set([
+        "phosphor-p4", "miami-night", "rose-gold", "sonar-abyss",
+        "tokyo-midnight", "crt-phosphor", "amber-vfd", "braun-lab",
+        "eink-paper", "dmg-pocket", "cassette-warm", "arctic-frost"
+      ]);
+      const raw = localStorage.getItem("hyradio_theme")
+        || localStorage.getItem("webradio_theme")
+        || localStorage.getItem("theme")
+        || "phosphor-p4";
+      const resolved = validThemes.has(raw) ? raw : (legacyMap[raw] || "phosphor-p4");
+      document.documentElement.setAttribute("data-theme", resolved);
+      localStorage.setItem("hyradio_theme", resolved);
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>📻</text></svg>">
 
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="apple-mobile-web-app-title" content="HyRadio">
-    <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HyRadio">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" id="meta-theme-color" content="#050608">
 
-    <meta name="theme-color" content="#1e1e2e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
 </head>
 
 <body>
+  <!-- =========================================================
+       TOP THEME-SYNCED CONSOLE NAVBAR
+       ========================================================= -->
+  <header class="tui-navbar">
+    <div class="tui-nav-inner">
+      <div class="tui-nav-left">
+        <a href="./" class="tui-brand" title="HyRadio">
+          <span class="tui-brand-prefix">&gt;_</span>
+          <span class="tui-brand-name">Hy<strong>Radio</strong></span>
+        </a>
+        <span class="tui-nav-subtitle">// RADIO-CONSOLA</span>
+      </div>
 
-    <header class="top-bar">
-        <div class="top-bar-content">
-            <div class="top-row">
-                <span>> ESTADO: <span id="status" class="status-text">Detenido</span></span>
-                <span class="separator">|</span>
-                <span>> SUENA: <span id="current-station" class="stream-text">Ninguna radio seleccionada</span></span>
-            </div>
-
+      <div class="tui-nav-right">
+        <button class="tui-icon-btn" id="btn-shortcuts" type="button" title="Atajos de teclado (?)">
+          [?]
+        </button>
+        <div class="tui-status-badge state-stopped" id="stream-badge" role="status" aria-live="polite">
+          <span class="tui-live-dot"></span>
+          <span class="tui-status-label" id="stream-status-text">DETENIDO</span>
         </div>
+      </div>
+    </div>
+  </header>
 
-    </header>
-
-    <div class="container">
-        <h1>~ HyRadio</h1>
-
-        <!-- Nuevo contenedor flex para alinear a los extremos -->
-        <div class="header-lista">
-            <p>Selecciona una emisora de la lista:</p>
-
-            <!-- Agrupamos los botones para que permanezcan juntos -->
-            <div class="action-buttons">
-                <input type="file" id="import-file" style="display: none;" accept=".json"
-                    onchange="importStations(event)">
-                <button class="main-btn" title="Exportar emisoras" onclick="exportStations()">[↑]</button>
-                <button class="main-btn" title="Importar emisoras"
-                    onclick="document.getElementById('import-file').click()">[↓]</button>
-            </div>
+  <main class="tui-container">
+    <section class="tui-display-panel" aria-label="Reproduciendo ahora">
+      <div class="tui-display-info">
+        <div class="tui-display-meta-row">
+          <span class="tui-display-tag" id="now-playing-badge">EN ESPERA</span>
+          <span class="tui-display-sub" id="now-playing-meta">Seleccioná una emisora o presioná Espacio</span>
+          <a class="tui-display-link is-hidden" id="now-playing-homepage" href="#" target="_blank" rel="noopener noreferrer" title="Abrir sitio oficial de la emisora">
+            [Web ↗]
+          </a>
         </div>
-
-        <ul class="station-list" id="station-list"></ul>
-
-        <div class="console-box">
-            <!-- Contenedor flex para alinear título y botón -->
-            <div class="header-buscar">
-                <p>Buscar radios del mundo</p>
-                <button class="main-btn" onclick="buscarRadiosAlAzar()" title="Descubrir 25 radios al azar">[?]</button>
-            </div>
-
-            <input type="text" id="search-input" placeholder="Buscar por nombre o país...">
-            <div id="search-results"></div>
+        <div class="tui-display-track" id="current-station" title="Ninguna radio seleccionada">
+          Ninguna radio seleccionada
         </div>
+      </div>
+      <div class="tui-display-right">
+        <div class="eq-bars eq-lg eq-paused" id="display-eq" aria-hidden="true">
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="tui-toolbar">
+      <div class="tui-tabs" role="tablist" aria-label="Secciones">
+        <button class="tui-tab is-active" id="tab-stations" role="tab" aria-selected="true" type="button" data-tab="stations">
+          01. EMISORAS <span id="station-count">(0)</span>
+        </button>
+        <button class="tui-tab" id="tab-discover" role="tab" aria-selected="false" type="button" data-tab="discover">
+          02. DESCUBRIR
+        </button>
+      </div>
+      <div class="tui-toolbar-actions">
+        <button class="tui-btn" id="btn-add-station" type="button" title="Agregar radio personalizada por URL">
+          [+ Nueva]
+        </button>
+        <input type="file" id="import-file" class="sr-only" accept=".json">
+        <button class="tui-btn io-btn-tooltip" id="btn-export" type="button" data-tooltip="Guardar lista de emisoras">
+          [↑]
+        </button>
+        <button class="tui-btn io-btn-tooltip" id="btn-import" type="button" data-tooltip="Abrir lista de emisoras">
+          [↓]
+        </button>
+      </div>
     </div>
 
-    <footer class="bottom-bar">
-        <div class="bottom-bar-content">
-
-            <div class="theme-container" style="display: flex; align-items: center; gap: 10px;"> <button
-                    class="main-btn2" onclick="prevTheme()" style="padding: 2px 8px;">&lt;</button>
-                <select id="theme-select" class="theme-select" onchange="changeTheme()">
-                    <optgroup label="Catppuccin">
-                        <option value="mocha">Mocha</option>
-                        <option value="latte">Latte (Claro)</option>
-                    </optgroup>
-                    <optgroup label="Monitores CRT">
-                        <option value="retro-green">Fósforo Verde</option>
-                        <option value="retro-amber">Fósforo Ámbar</option>
-                        <option value="retro-cyan">Fósforo Cian</option>
-                        <option value="retro-white">Fósforo P4</option>
-                    </optgroup>
-                    <optgroup label="Modernos">
-                        <option value="dracula">Dracula</option>
-                        <option value="nord">Nord</option>
-                        <option value="monokai">Monokai</option>
-                    </optgroup>
-                    <optgroup label="Aesthetic">
-                        <option value="ocean-breeze">Ocean Breeze</option>
-                        <option value="miami-nights">Miami Night</option>
-                        <option value="rose-gold">Rose Gold</option>
-                        <option value="matcha">Matcha</option>
-                        <option value="velvet">Velvet</option>
-                    </optgroup>
-                    <optgroup label="Vintage">
-                        <option value="gruvbox-dark">Gruvbox Dark</option>
-                        <option value="gruvbox-light">Gruvbox Light</option>
-                        <option value="solarized-dark">Solarized Dark</option>
-                        <option value="solarized-light">Solarized Light</option>
-                    </optgroup>
-                    <optgroup label="Neón">
-                        <option value="cyberpunk">Cyberpunk 2077</option>
-                        <option value="synthwave">Synthwave '84</option>
-                    </optgroup>
-                </select>
-                <button class="main-btn2" onclick="nextTheme()" style="padding: 2px 8px;">&gt;</button>
-            </div>
-            <span class="separator">|</span>
-            <div class="volume-container">
-                <span>VOL</span>
-                <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.5">
-                <span class="vol-text" id="volume-text">[ 50% ]</span>
-            </div>
-            <audio id="audio-player"></audio>
-            <button id="play-btn" class="main-btn" onclick="playRadio()">[ Play ]</button>
-            <button id="stop-btn" class="main-btn" onclick="stopRadio()">[ Stop ]</button>
+    <!-- PANEL 01: STATION DECK -->
+    <section class="tui-panel" id="panel-stations" role="tabpanel" aria-labelledby="tab-stations">
+      <div class="tui-panel-header">
+        <span class="tui-panel-title">┌─ DECK // CLIC EN EL PUNTO PARA MARCAR · ARRASTRÁ PARA ORDENAR</span>
+        <div class="tui-filter-group" id="color-filters" role="group" aria-label="Filtrar por etiqueta">
+          <button class="tui-filter-btn is-active" type="button" data-filter="all">TODAS</button>
+          <button class="tui-filter-btn" type="button" data-filter="red" title="Prioridad roja">
+            <span class="filter-dot dot-red"></span>
+          </button>
+          <button class="tui-filter-btn" type="button" data-filter="blue" title="Prioridad azul">
+            <span class="filter-dot dot-blue"></span>
+          </button>
+          <button class="tui-filter-btn" type="button" data-filter="yellow" title="Prioridad amarilla">
+            <span class="filter-dot dot-yellow"></span>
+          </button>
         </div>
-    </footer>
-    <script src="script.js"></script>
+      </div>
+
+      <ul class="station-list" id="station-list"></ul>
+    </section>
+
+    <!-- PANEL 02: WORLD RADIO DISCOVERY -->
+    <section class="tui-panel is-hidden" id="panel-discover" role="tabpanel" aria-labelledby="tab-discover">
+      <div class="tui-panel-header">
+        <span class="tui-panel-title" id="directory-stats">┌─ DIRECTORIO MUNDIAL // CARGANDO BASE LOCAL...</span>
+        <button class="tui-btn tui-btn-accent-outline" id="btn-random-stations" type="button"
+          title="Descubrir 25 radios al azar">
+          Mostrar 25 al azar
+        </button>
+      </div>
+
+      <div class="tui-discover-body">
+        <div class="tui-search-row">
+          <span class="tui-search-prefix">&gt;</span>
+          <input type="text" id="search-input" class="tui-input"
+            placeholder="Ej: Jazz, Lo-Fi, Aspen, AR, JP, FR... (mín. 2 letras)" autocomplete="off">
+          <button class="tui-btn tui-btn-ghost is-hidden" id="btn-clear-search" type="button" title="Limpiar búsqueda">
+            [×]
+          </button>
+        </div>
+        <div id="search-results" class="tui-search-results">
+          <div class="tui-empty-hint">&gt; Escribí al menos 2 letras para buscar en miles de emisoras.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- POMODORO + SLEEP TIMER CONSOLE STRIP -->
+    <section class="tui-panel tui-timers-panel" id="pomodoro" aria-label="Temporizadores">
+      <div class="pomo-top-row">
+        <div class="pomo-main">
+          <span class="pomo-mode" id="pomo-mode">FOCUS</span>
+          <span class="pomo-timer" id="pomo-time">20:00</span>
+          <div class="pomo-controls">
+            <button class="tui-btn tui-btn-sm" id="pomo-toggle" type="button" title="Iniciar / Pausar Pomodoro">▶</button>
+            <button class="tui-btn tui-btn-sm" id="pomo-reset" type="button" title="Reiniciar Pomodoro">↺</button>
+          </div>
+        </div>
+
+        <div class="pomo-presets" aria-label="Duración Pomodoro">
+          <button class="pomo-preset is-active" type="button" data-mins="20">[20m]</button>
+          <button class="pomo-preset" type="button" data-mins="25">[25m]</button>
+          <button class="pomo-preset" type="button" data-mins="30">[30m]</button>
+          <button class="pomo-preset" type="button" data-mins="40">[40m]</button>
+        </div>
+      </div>
+
+      <div class="pomo-bottom-row">
+        <span class="pomo-ascii-bar" id="pomo-ascii">[░░░░░░░░░░░░░░░░░░░░░░░░] 0%</span>
+
+        <div class="sleep-timer-box" aria-label="Temporizador de apagado">
+          <span class="sleep-label" id="sleep-status">TEMPORIZADOR: OFF</span>
+          <div class="sleep-presets">
+            <button class="sleep-preset" type="button" data-sleep="15">[15m]</button>
+            <button class="sleep-preset" type="button" data-sleep="30">[30m]</button>
+            <button class="sleep-preset" type="button" data-sleep="60">[60m]</button>
+            <button class="sleep-preset is-hidden" id="sleep-cancel" type="button" title="Cancelar sleep">[×]</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bottom-bar">
+    <div class="bottom-bar-content">
+
+    
+      <div class="theme-dock-wrap">
+        <div class="theme-popover is-hidden" id="theme-popover" role="dialog" aria-label="Seleccionar tema">
+          <div class="theme-popover-head">
+            <span>TEMAS</span>
+            <span class="theme-popover-hint">Tecla [T] para rotar</span>
+          </div>
+          <div class="theme-popover-grid" id="theme-popover-grid"></div>
+        </div>
+
+        <div class="theme-container">
+          <button class="tui-btn tui-btn-ghost tui-btn-icon" id="btn-prev-theme" type="button" title="Tema anterior">&lt;</button>
+          <button class="theme-trigger" id="theme-trigger" type="button" aria-expanded="false" aria-controls="theme-popover">
+            <span class="theme-trigger-dot" id="theme-trigger-dot"></span>
+            <span class="theme-trigger-name" id="theme-trigger-name">Fósforo P4</span>
+            <span class="theme-trigger-caret">▴</span>
+          </button>
+          <button class="tui-btn tui-btn-ghost tui-btn-icon" id="btn-next-theme" type="button" title="Siguiente tema">&gt;</button>
+        </div>
+      </div>
+
+      <span class="separator" aria-hidden="true">│</span>
+
+      <!-- High-Visibility Filled Volume Bar -->
+      <div class="volume-container">
+        <button class="vol-mute-btn" id="vol-mute-btn" type="button" title="Silenciar / Activar (M)">VOL</button>
+        <input type="range" id="volume-slider" class="hr-slider" min="0" max="1" step="0.02" value="0.65"
+          aria-label="Volumen">
+        <span class="vol-text" id="volume-text">[ 65 % ]</span>
+      </div>
+
+      <audio id="audio-player" preload="none"></audio>
+
+      <div class="transport-group">
+        <button id="play-btn" class="tui-btn tui-btn-play" type="button">[ ▶ Play ]</button>
+        <button id="stop-btn" class="tui-btn tui-btn-stop" type="button">[ ■ Stop ]</button>
+      </div>
+    </div>
+  </footer>
+
+  <div class="tui-modal-backdrop is-hidden" id="modal-backdrop" role="presentation">
+    <div class="tui-modal is-hidden" id="modal-station" role="dialog" aria-modal="true" aria-labelledby="modal-station-title">
+      <div class="tui-modal-header">
+        <span id="modal-station-title">&gt; EDITAR EMISORA</span>
+        <button class="tui-btn tui-btn-ghost tui-btn-sm" data-close-modal type="button">[ESC]</button>
+      </div>
+      <form id="station-form" class="tui-modal-body">
+        <input type="hidden" id="form-station-index" value="-1">
+        <label class="tui-field">
+          <span>NOMBRE DE LA EMISORA</span>
+          <input type="text" id="form-station-name" class="tui-input" required placeholder="Ej: Aspen Radio 102.3">
+        </label>
+        <label class="tui-field">
+          <span>URL DEL STREAM (HTTPS recomendado)</span>
+          <input type="url" id="form-station-url" class="tui-input" required placeholder="https://...">
+        </label>
+        <div class="tui-field-row">
+          <label class="tui-field">
+            <span>GÉNERO / TAG</span>
+            <input type="text" id="form-station-tags" class="tui-input" placeholder="Lo-Fi, Jazz, News...">
+          </label>
+          <label class="tui-field tui-field-sm">
+            <span>PAÍS (ISO)</span>
+            <input type="text" id="form-station-country" class="tui-input" maxlength="4" placeholder="AR">
+          </label>
+        </div>
+        <label class="tui-field">
+          <span>SITIO WEB (Opcional)</span>
+          <input type="url" id="form-station-homepage" class="tui-input" placeholder="https://... o vacío">
+        </label>
+        <div class="tui-modal-footer">
+          <button class="tui-btn" data-close-modal type="button">[ Cancelar ]</button>
+          <button class="tui-btn tui-btn-accent" type="submit">[ Guardar ]</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div class="tui-modal is-hidden" id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="modal-confirm-title">
+      <div class="tui-modal-header">
+        <span id="modal-confirm-title">&gt; CONFIRMAR ELIMINACIÓN</span>
+        <button class="tui-btn tui-btn-ghost tui-btn-sm" data-close-modal type="button">[ESC]</button>
+      </div>
+      <div class="tui-modal-body">
+        <p id="modal-confirm-text" class="tui-modal-copy"></p>
+        <div class="tui-modal-footer">
+          <button class="tui-btn" data-close-modal type="button">[ Cancelar ]</button>
+          <button class="tui-btn tui-btn-danger" id="btn-confirm-delete" type="button">[ Eliminar ]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Keyboard Shortcuts Modal -->
+    <div class="tui-modal is-hidden" id="modal-shortcuts" role="dialog" aria-modal="true" aria-labelledby="modal-keys-title">
+      <div class="tui-modal-header">
+        <span id="modal-keys-title">&gt; ATAJOS DE CONSOLA</span>
+        <button class="tui-btn tui-btn-ghost tui-btn-sm" data-close-modal type="button">[ESC]</button>
+      </div>
+      <div class="tui-modal-body">
+        <div class="shortcuts-grid">
+          <div class="shortcut-row"><kbd>Space</kbd><span>Reproducir / Detener</span></div>
+          <div class="shortcut-row"><kbd>↑</kbd> / <kbd>↓</kbd><span>Mover selección en lista</span></div>
+          <div class="shortcut-row"><kbd>Enter</kbd><span>Sintonizar emisora seleccionada</span></div>
+          <div class="shortcut-row"><kbd>1</kbd>–<kbd>9</kbd><span>Sintonizar preset rápido</span></div>
+          <div class="shortcut-row"><kbd>/</kbd><span>Ir a buscar radios del mundo</span></div>
+          <div class="shortcut-row"><kbd>M</kbd><span>Silenciar / Activar volumen</span></div>
+          <div class="shortcut-row"><kbd>T</kbd><span>Rotar al siguiente tema</span></div>
+          <div class="shortcut-row"><kbd>?</kbd><span>Abrir esta ayuda</span></div>
+          <div class="shortcut-row"><kbd>Esc</kbd><span>Cerrar modales / popover</span></div>
+        </div>
+        <div class="tui-modal-footer">
+          <button class="tui-btn tui-btn-accent" data-close-modal type="button">[ Entendido ]</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tui-toast is-hidden" id="tui-toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
 </body>
 
 </html>
